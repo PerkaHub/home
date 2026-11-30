@@ -1,0 +1,30 @@
+services:
+  api:
+    image: ${LAB_IMAGE:?Укажите образ локального реестра}
+    environment: &api-env
+      APP_ENV: production
+      HOST: "0.0.0.0"
+      DATABASE_URL: ${STAGING_DATABASE_URL:?Укажите адрес базы}
+      BROKER_URL: ${STAGING_BROKER_URL:?Укажите адрес брокера}
+      CACHE_URL: ${STAGING_CACHE_URL:?Укажите адрес кеша}
+      JWT_SECRET: ${JWT_SECRET:?Задайте JWT_SECRET}
+      PROVIDER_SECRET: ${PROVIDER_SECRET:?Задайте PROVIDER_SECRET}
+      SCHEDULER_SECRET: ${SCHEDULER_SECRET:?Задайте SCHEDULER_SECRET}
+    ports:
+      - "127.0.0.1:${STAGING_PORT:-8090}:8080"
+    mem_limit: 512m
+    cpus: 1.0
+    stop_grace_period: 20s
+  worker:
+    image: ${LAB_IMAGE:?Укажите образ локального реестра}
+    environment: *api-env
+    command: ["python", "-m", "domprozrachno.worker"]
+    healthcheck:
+      disable: true
+    mem_limit: 256m
+    cpus: 0.5
+    stop_grace_period: 20s
+networks:
+  default:
+    external: true
+    name: ${STAGING_NETWORK:?Укажите сеть учебного стенда}

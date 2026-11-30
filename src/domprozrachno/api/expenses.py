@@ -1,14 +1,16 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Request, Response
 from psycopg.types.json import Jsonb
 from pydantic import Field, StringConstraints
 
 from ..database import Row
+from ..events import queue_event
 from ..modules.access.storage import AccessRepository
 from ..modules.transparency.storage import CREATE_REPORT, GET_REPORT, LIST_REPORTS, PUBLISH_REPORT
+from ..report_cache import ReportCache
 from .access import Input
 from .billing import Period, parse_period
 from .failures import conflict, missing
@@ -62,6 +64,7 @@ def publish_report(
         result = db.one(PUBLISH_REPORT, report_id)
         if not result:
             raise conflict("already_published", "Отчёт уже опубликован.")
+        queue_event(db, "report.published", report_id, report["house_id"], report["period"])
     response.headers["Location"] = f"/v1/expense-reports/{report_id}"
     return result
 
@@ -80,11 +83,23 @@ def get_report(report_id: UUID, actor: CurrentActor, tx: TransactionScope) -> Ro
 
 @router.get("/houses/{house_id}/expense-reports")
 def list_reports(
-    house_id: UUID, actor: CurrentActor, tx: TransactionScope, period: Period = None
+    house_id: UUID,
+    actor: CurrentActor,
+    tx: TransactionScope,
+    request: Request,
+    period: Period = None,
 ) -> list[Row]:
     require_role(actor, "resident", "representative")
     parsed: date | None = parse_period(period) if period is not None else None
     with tx.open() as db:
         if not AccessRepository(db, actor).allows_house(house_id):
             raise missing()
-        return db.all(LIST_REPORTS, house_id, parsed, parsed)
+        cache = cast(ReportCache | None, request.app.state.report_cache)
+        if cache is not None:
+            existing = cache.read(house_id, period)
+            if existing is not None:
+                return existing
+        reports = db.all(LIST_REPORTS, house_id, parsed, parsed)
+    if cache is not None:
+        cache.write(house_id, period, reports)
+    return reports

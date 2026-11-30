@@ -3,9 +3,11 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-0.10.0}
+        APP_VERSION: ${APP_VERSION:-0.13.0}
     environment:
       APP_ENV: ${APP_ENV:-development}
+      BROKER_URL: amqp://lab:local-broker-only@broker:5672/
+      CACHE_URL: redis://cache:6379/0
       HOST: 0.0.0.0
       PORT: ${PORT:-8080}
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -17,6 +19,10 @@ services:
     ports:
       - "127.0.0.1:${PORT:-8080}:${PORT:-8080}"
     depends_on:
+      broker:
+        condition: service_started
+      cache:
+        condition: service_started
       db:
         condition: service_healthy
   db:
@@ -34,5 +40,47 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+  worker:
+    build: .
+    command: ["python", "-m", "domprozrachno.worker"]
+    environment:
+      DATABASE_URL: postgresql://domprozrachno:local-only@db:5432/domprozrachno
+      BROKER_URL: amqp://lab:local-broker-only@broker:5672/
+      CACHE_URL: redis://cache:6379/0
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
+    stop_grace_period: 20s
+  broker:
+    image: rabbitmq:3-management
+    environment:
+      RABBITMQ_DEFAULT_USER: lab
+      RABBITMQ_DEFAULT_PASS: local-broker-only
+    volumes:
+      - brokerdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      start_period: 25s
+      retries: 8
+  cache:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 8
+  registry:
+    image: registry:2.8.3
+    profiles: ["delivery"]
+    ports:
+      - "127.0.0.1:5500:5000"
+    volumes:
+      - registrydata:/var/lib/registry
 volumes:
   pgdata:
+  brokerdata:
+  registrydata:
