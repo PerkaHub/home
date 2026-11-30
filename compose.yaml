@@ -3,13 +3,17 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-0.8.0}
+        APP_VERSION: ${APP_VERSION:-0.10.0}
     environment:
       APP_ENV: ${APP_ENV:-development}
       HOST: 0.0.0.0
       PORT: ${PORT:-8080}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: ${DATABASE_URL:-postgresql://domprozrachno:local-only@db:5432/domprozrachno}
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql://domprozrachno:local-only@db:5432/domprozrachno}
+      JWT_SECRET: ${JWT_SECRET:?Задайте JWT_SECRET}
+      PROVIDER_SECRET: ${PROVIDER_SECRET:?Задайте PROVIDER_SECRET}
+      SCHEDULER_SECRET: ${SCHEDULER_SECRET:?Задайте SCHEDULER_SECRET}
+    command: ["sh", "-ec", "alembic upgrade head && exec python -m domprozrachno"]
     ports:
       - "127.0.0.1:${PORT:-8080}:${PORT:-8080}"
     depends_on:
@@ -21,6 +25,8 @@ services:
       POSTGRES_DB: domprozrachno
       POSTGRES_USER: domprozrachno
       POSTGRES_PASSWORD: local-only
+    ports:
+      - "127.0.0.1:${LAB_DB_PORT:-55432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

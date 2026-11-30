@@ -10,6 +10,10 @@ __pycache__
 .coverage*
 build
 node_modules
-docs
+docs/*
+!docs/api/
+docs/api/*
+!docs/api/openapi.yaml
 tests
 scripts
+.lab-cache

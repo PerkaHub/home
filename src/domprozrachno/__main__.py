@@ -26,7 +26,12 @@ def main() -> int:
         structlog.get_logger("domprozrachno").error("configuration_invalid", issues=issues)
         return 2
 
-    app = create_app(settings)
+    try:
+        app = create_app(settings)
+    except ValueError as error:
+        configure_logging("error")
+        structlog.get_logger("domprozrachno").error("configuration_invalid", detail=str(error))
+        return 2
     structlog.get_logger("domprozrachno").info(
         "service_starting", port=settings.port, version=settings.app_version
     )

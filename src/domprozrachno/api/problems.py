@@ -26,6 +26,7 @@ def problem(
             "detail": detail,
             "instance": f"/v1/problems/{request_id}",
             "code": code.upper(),
+            "request_id": request_id,
             "correlation_id": request_id,
             **({"errors": errors} if errors else {}),
         },

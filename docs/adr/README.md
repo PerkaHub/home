@@ -8,4 +8,7 @@ ADR-0001–0005 приняты для текущей спецификации 07
 - [0004-authentication-strategy](0004-authentication-strategy.md)
 - [0005-consistent-payments](0005-consistent-payments.md)
 
+- [0006-data-access](0006-data-access.md)
+- [0007-api-contract](0007-api-contract.md)
+
 Новая запись создаётся по [шаблону ADR](../templates/adr.md).

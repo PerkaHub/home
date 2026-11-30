@@ -1,0 +1,3330 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ДомПрозрачно",
+    "version": "0.10.0",
+    "description": "Контракт учебной платформы для жителей, бухгалтеров и представителей управляющей организации.",
+    "license": {
+      "name": "Учебное использование"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8080",
+      "description": "Локальный стенд"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Доступ",
+      "description": "Подлинность и привязка лицевого счёта."
+    },
+    {
+      "name": "Начисления",
+      "description": "Состав и публикация начислений."
+    },
+    {
+      "name": "Расходы",
+      "description": "Состав и публикация расходов дома."
+    },
+    {
+      "name": "Оплата",
+      "description": "Согласование и подтверждение тестовой оплаты."
+    }
+  ],
+  "paths": {
+    "/v1/sessions": {
+      "post": {
+        "operationId": "login",
+        "summary": "Войти",
+        "tags": [
+          "Доступ"
+        ],
+        "security": [],
+        "responses": {
+          "201": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                },
+                "example": {
+                  "access_token": "access-token",
+                  "refresh_token": "refresh-token",
+                  "token_type": "bearer",
+                  "expires_in": 900
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Путь созданного ресурса"
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              },
+              "example": {
+                "email": "resident@example.test",
+                "password": "example-password"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/refreshes": {
+      "post": {
+        "operationId": "refresh",
+        "summary": "Обновить маркеры",
+        "tags": [
+          "Доступ"
+        ],
+        "security": [],
+        "responses": {
+          "201": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                },
+                "example": {
+                  "access_token": "access-token",
+                  "refresh_token": "refresh-token",
+                  "token_type": "bearer",
+                  "expires_in": 900
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Путь созданного ресурса"
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Refresh"
+              },
+              "example": {
+                "refresh_token": "refresh-token"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/current": {
+      "delete": {
+        "operationId": "logout",
+        "summary": "Завершить сессию",
+        "tags": [
+          "Доступ"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Операция выполнена"
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/houses": {
+      "post": {
+        "operationId": "createHouse",
+        "summary": "Создать дом",
+        "tags": [
+          "Доступ"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/House"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "address": "Учебная, 1"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Путь созданного ресурса"
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseInput"
+              },
+              "example": {
+                "address": "Учебная, 1"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/houses/{house_id}/accounts": {
+      "post": {
+        "operationId": "createAccount",
+        "summary": "Создать лицевой счёт",
+        "tags": [
+          "Доступ"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "house_id": "00000000-0000-4000-8000-000000000001",
+                  "number": "101"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Путь созданного ресурса"
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "house_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountInput"
+              },
+              "example": {
+                "number": "101"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/accounts/{account_id}/invitations": {
+      "post": {
+        "operationId": "createInvitation",
+        "summary": "Создать приглашение",
+        "tags": [
+          "Доступ"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invitation"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "code": "example-invite",
+                  "expires_at": "2026-11-30T10:00:00Z"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Путь созданного ресурса"
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          }
+        ]
+      }
+    },
+    "/v1/memberships": {
+      "post": {
+        "operationId": "acceptInvitation",
+        "summary": "Привязать счёт по приглашению",
+        "tags": [
+          "Доступ"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Membership"
+                },
+                "example": {
+                  "account_id": "00000000-0000-4000-8000-000000000001",
+                  "house_id": "00000000-0000-4000-8000-000000000001"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Путь созданного ресурса"
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembershipInput"
+              },
+              "example": {
+                "code": "example-invite"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/accounts/current": {
+      "get": {
+        "operationId": "currentAccount",
+        "summary": "Прочитать свой счёт",
+        "tags": [
+          "Доступ"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "house_id": "00000000-0000-4000-8000-000000000001",
+                  "number": "101"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/accounts/{account_id}/charges": {
+      "post": {
+        "operationId": "createCharge",
+        "summary": "Создать черновик начисления",
+        "tags": [
+          "Начисления"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Charge"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "account_id": "00000000-0000-4000-8000-000000000001",
+                  "period": "2026-11",
+                  "amount_minor": 30000,
+                  "currency": "RUB",
+                  "status": "published",
+                  "created_at": "2026-11-30T10:00:00Z",
+                  "published_at": "2026-11-30T10:00:00Z",
+                  "lines": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "service": "Вода",
+                      "basis": "Счётчик",
+                      "amount_minor": 30000
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Путь созданного ресурса"
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChargeInput"
+              },
+              "example": {
+                "period": "2026-11",
+                "amount_minor": 30000,
+                "lines": [
+                  {
+                    "service": "Вода",
+                    "basis": "Счётчик",
+                    "amount_minor": 30000
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listCharges",
+        "summary": "Прочитать начисления счёта",
+        "tags": [
+          "Начисления"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Charge"
+                  }
+                },
+                "example": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000001",
+                    "account_id": "00000000-0000-4000-8000-000000000001",
+                    "period": "2026-11",
+                    "amount_minor": 30000,
+                    "currency": "RUB",
+                    "status": "published",
+                    "created_at": "2026-11-30T10:00:00Z",
+                    "published_at": "2026-11-30T10:00:00Z",
+                    "lines": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "service": "Вода",
+                        "basis": "Счётчик",
+                        "amount_minor": 30000
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$"
+            },
+            "example": "2026-11"
+          }
+        ]
+      }
+    },
+    "/v1/charges/{charge_id}/publications": {
+      "post": {
+        "operationId": "publishCharge",
+        "summary": "Опубликовать начисление",
+        "tags": [
+          "Начисления"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Charge"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "account_id": "00000000-0000-4000-8000-000000000001",
+                  "period": "2026-11",
+                  "amount_minor": 30000,
+                  "currency": "RUB",
+                  "status": "published",
+                  "created_at": "2026-11-30T10:00:00Z",
+                  "published_at": "2026-11-30T10:00:00Z",
+                  "lines": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "service": "Вода",
+                      "basis": "Счётчик",
+                      "amount_minor": 30000
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Путь созданного ресурса"
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "charge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          }
+        ]
+      }
+    },
+    "/v1/charges/{charge_id}": {
+      "get": {
+        "operationId": "getCharge",
+        "summary": "Прочитать начисление",
+        "tags": [
+          "Начисления"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Charge"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "account_id": "00000000-0000-4000-8000-000000000001",
+                  "period": "2026-11",
+                  "amount_minor": 30000,
+                  "currency": "RUB",
+                  "status": "published",
+                  "created_at": "2026-11-30T10:00:00Z",
+                  "published_at": "2026-11-30T10:00:00Z",
+                  "lines": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "service": "Вода",
+                      "basis": "Счётчик",
+                      "amount_minor": 30000
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "charge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          }
+        ]
+      }
+    },
+    "/v1/houses/{house_id}/expense-reports": {
+      "post": {
+        "operationId": "createReport",
+        "summary": "Создать черновик отчёта",
+        "tags": [
+          "Расходы"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "house_id": "00000000-0000-4000-8000-000000000001",
+                  "period": "2026-11",
+                  "amount_minor": 1500,
+                  "status": "published",
+                  "author_id": "00000000-0000-4000-8000-000000000001",
+                  "published_at": "2026-11-30T10:00:00Z",
+                  "categories": [
+                    {
+                      "name": "Уборка",
+                      "amount_minor": 1500
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Путь созданного ресурса"
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "house_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportInput"
+              },
+              "example": {
+                "period": "2026-11",
+                "categories": [
+                  {
+                    "name": "Уборка",
+                    "amount_minor": 1500
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listReports",
+        "summary": "Прочитать отчёты дома",
+        "tags": [
+          "Расходы"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Report"
+                  }
+                },
+                "example": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000001",
+                    "house_id": "00000000-0000-4000-8000-000000000001",
+                    "period": "2026-11",
+                    "amount_minor": 1500,
+                    "status": "published",
+                    "author_id": "00000000-0000-4000-8000-000000000001",
+                    "published_at": "2026-11-30T10:00:00Z",
+                    "categories": [
+                      {
+                        "name": "Уборка",
+                        "amount_minor": 1500
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "house_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$"
+            },
+            "example": "2026-11"
+          }
+        ]
+      }
+    },
+    "/v1/expense-reports/{report_id}/publications": {
+      "post": {
+        "operationId": "publishReport",
+        "summary": "Опубликовать отчёт",
+        "tags": [
+          "Расходы"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "house_id": "00000000-0000-4000-8000-000000000001",
+                  "period": "2026-11",
+                  "amount_minor": 1500,
+                  "status": "published",
+                  "author_id": "00000000-0000-4000-8000-000000000001",
+                  "published_at": "2026-11-30T10:00:00Z",
+                  "categories": [
+                    {
+                      "name": "Уборка",
+                      "amount_minor": 1500
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Путь созданного ресурса"
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          }
+        ]
+      }
+    },
+    "/v1/expense-reports/{report_id}": {
+      "get": {
+        "operationId": "getReport",
+        "summary": "Прочитать отчёт",
+        "tags": [
+          "Расходы"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "house_id": "00000000-0000-4000-8000-000000000001",
+                  "period": "2026-11",
+                  "amount_minor": 1500,
+                  "status": "published",
+                  "author_id": "00000000-0000-4000-8000-000000000001",
+                  "published_at": "2026-11-30T10:00:00Z",
+                  "categories": [
+                    {
+                      "name": "Уборка",
+                      "amount_minor": 1500
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          }
+        ]
+      }
+    },
+    "/v1/charges/{charge_id}/payment-quotes": {
+      "post": {
+        "operationId": "createQuote",
+        "summary": "Рассчитать условия оплаты",
+        "tags": [
+          "Оплата"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quote"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "charge_id": "00000000-0000-4000-8000-000000000001",
+                  "amount_minor": 30000,
+                  "fee_minor": 300,
+                  "total_minor": 30300,
+                  "fee_percent": 1,
+                  "recipient": "Учебная УО",
+                  "expires_at": "2026-11-30T10:00:00Z"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Путь созданного ресурса"
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "charge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          }
+        ]
+      }
+    },
+    "/v1/payment-attempts": {
+      "post": {
+        "operationId": "createAttempt",
+        "summary": "Начать тестовую оплату",
+        "tags": [
+          "Оплата"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attempt"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "account_id": "00000000-0000-4000-8000-000000000001",
+                  "charge_id": "00000000-0000-4000-8000-000000000001",
+                  "amount_minor": 30000,
+                  "fee_minor": 300,
+                  "total_minor": 30300,
+                  "currency": "RUB",
+                  "status": "pending",
+                  "created_at": "2026-11-30T10:00:00Z",
+                  "reconciliation_required": false,
+                  "payment_url": null
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attempt"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "account_id": "00000000-0000-4000-8000-000000000001",
+                  "charge_id": "00000000-0000-4000-8000-000000000001",
+                  "amount_minor": 30000,
+                  "fee_minor": 300,
+                  "total_minor": 30300,
+                  "currency": "RUB",
+                  "status": "pending",
+                  "created_at": "2026-11-30T10:00:00Z",
+                  "reconciliation_required": false,
+                  "payment_url": null
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Путь созданного ресурса"
+              }
+            }
+          },
+          "202": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attempt"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "account_id": "00000000-0000-4000-8000-000000000001",
+                  "charge_id": "00000000-0000-4000-8000-000000000001",
+                  "amount_minor": 30000,
+                  "fee_minor": 300,
+                  "total_minor": 30300,
+                  "currency": "RUB",
+                  "status": "pending",
+                  "created_at": "2026-11-30T10:00:00Z",
+                  "reconciliation_required": false,
+                  "payment_url": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttemptInput"
+              },
+              "example": {
+                "quote_id": "00000000-0000-4000-8000-000000000001",
+                "consent": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/provider-events": {
+      "post": {
+        "operationId": "acceptProviderEvent",
+        "summary": "Принять событие платёжного контура",
+        "tags": [
+          "Оплата"
+        ],
+        "security": [
+          {
+            "provider": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Операция выполнена"
+          },
+          "400": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderEvent"
+              },
+              "example": {
+                "event_id": "example-event",
+                "attempt_id": "00000000-0000-4000-8000-000000000001",
+                "amount_minor": 30300,
+                "currency": "RUB",
+                "status": "succeeded"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/payment-attempts/{attempt_id}": {
+      "get": {
+        "operationId": "getAttempt",
+        "summary": "Прочитать состояние оплаты",
+        "tags": [
+          "Оплата"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attempt"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "account_id": "00000000-0000-4000-8000-000000000001",
+                  "charge_id": "00000000-0000-4000-8000-000000000001",
+                  "amount_minor": 30000,
+                  "fee_minor": 300,
+                  "total_minor": 30300,
+                  "currency": "RUB",
+                  "status": "pending",
+                  "created_at": "2026-11-30T10:00:00Z",
+                  "reconciliation_required": false,
+                  "payment_url": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          }
+        ]
+      }
+    },
+    "/v1/accounts/{account_id}/payment-attempts": {
+      "get": {
+        "operationId": "listAttempts",
+        "summary": "Прочитать историю оплат",
+        "tags": [
+          "Оплата"
+        ],
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/History"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "account_id": "00000000-0000-4000-8000-000000000001",
+                      "charge_id": "00000000-0000-4000-8000-000000000001",
+                      "amount_minor": 30000,
+                      "fee_minor": 300,
+                      "total_minor": 30300,
+                      "currency": "RUB",
+                      "status": "pending",
+                      "created_at": "2026-11-30T10:00:00Z",
+                      "reconciliation_required": false,
+                      "payment_url": null
+                    }
+                  ],
+                  "next_cursor": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "example": 20
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ]
+      }
+    },
+    "/internal/reconciliations": {
+      "post": {
+        "operationId": "reconcileAttempts",
+        "summary": "Запустить проверку ожидающих попыток",
+        "tags": [
+          "Оплата"
+        ],
+        "security": [
+          {
+            "scheduler": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reconciliation"
+                },
+                "example": {
+                  "checked": 0
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или выполнения",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "TokenPair": {
+        "type": "object",
+        "required": [
+          "access_token",
+          "refresh_token",
+          "token_type",
+          "expires_in"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "refresh_token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "token_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_in": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "House": {
+        "type": "object",
+        "required": [
+          "id",
+          "address"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "Account": {
+        "type": "object",
+        "required": [
+          "id",
+          "house_id",
+          "number"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "house_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "Invitation": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "expires_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Membership": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "house_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "house_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Charge": {
+        "type": "object",
+        "required": [
+          "id",
+          "account_id",
+          "period",
+          "amount_minor",
+          "currency",
+          "status",
+          "created_at",
+          "published_at",
+          "lines"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "period": {
+            "type": "string",
+            "minLength": 1
+          },
+          "amount_minor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Расширяемое перечисление. Клиент обрабатывает неизвестное состояние."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "service",
+                "basis",
+                "amount_minor"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "service": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "basis": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "amount_minor": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "Report": {
+        "type": "object",
+        "required": [
+          "id",
+          "house_id",
+          "period",
+          "amount_minor",
+          "status",
+          "author_id",
+          "published_at",
+          "categories"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "house_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "period": {
+            "type": "string",
+            "minLength": 1
+          },
+          "amount_minor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Расширяемое перечисление. Клиент обрабатывает неизвестное состояние."
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "amount_minor"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "amount_minor": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "Quote": {
+        "type": "object",
+        "required": [
+          "id",
+          "charge_id",
+          "amount_minor",
+          "fee_minor",
+          "total_minor",
+          "fee_percent",
+          "recipient",
+          "expires_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "charge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fee_minor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total_minor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fee_percent": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "recipient": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Attempt": {
+        "type": "object",
+        "required": [
+          "id",
+          "account_id",
+          "charge_id",
+          "amount_minor",
+          "fee_minor",
+          "total_minor",
+          "currency",
+          "status",
+          "created_at",
+          "reconciliation_required",
+          "payment_url"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "charge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fee_minor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total_minor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Расширяемое перечисление. Клиент обрабатывает неизвестное состояние."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reconciliation_required": {
+            "type": "boolean"
+          },
+          "payment_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Reconciliation": {
+        "type": "object",
+        "required": [
+          "checked"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "checked": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "Login": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "Refresh": {
+        "type": "object",
+        "required": [
+          "refresh_token"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "refresh_token": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "HouseInput": {
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "AccountInput": {
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "MembershipInput": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "ChargeInput": {
+        "type": "object",
+        "required": [
+          "period",
+          "amount_minor",
+          "lines"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "period": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "service",
+                "basis",
+                "amount_minor"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "service": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "basis": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "amount_minor": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "ReportInput": {
+        "type": "object",
+        "required": [
+          "period",
+          "categories"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "period": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "amount_minor"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "amount_minor": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "AttemptInput": {
+        "type": "object",
+        "required": [
+          "quote_id",
+          "consent"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "quote_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "consent": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProviderEvent": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "attempt_id",
+          "amount_minor",
+          "currency",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attempt_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "code",
+          "request_id",
+          "correlation_id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "correlation_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "pointer",
+                "detail"
+              ],
+              "properties": {
+                "pointer": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "History": {
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attempt"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "access": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "provider": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Provider-Signature"
+      },
+      "scheduler": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Scheduler-Key"
+      }
+    }
+  }
+}

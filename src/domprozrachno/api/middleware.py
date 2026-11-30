@@ -29,6 +29,16 @@ async def log_request(request: Request, call_next: RequestResponseEndpoint) -> R
                 request, HTTPStatus.INTERNAL_SERVER_ERROR, "server_error", "Internal server error."
             )
         response.headers["X-Request-Id"] = request_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if request.url.path != "/docs":
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; frame-ancestors 'none'"
+            )
+        if request.url.scheme == "https":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
         route = request.scope.get("route")
         log.info(
             "request_handled",
