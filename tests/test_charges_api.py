@@ -141,7 +141,9 @@ def test_unknown_charge_and_other_account_are_hidden(client: TestClient) -> None
 
 
 def test_production_rejects_demo_drafts(settings: Settings) -> None:
-    client = TestClient(create_app(settings.model_copy(update={"app_env": "production"})))
+    client = TestClient(
+        create_app(settings.model_copy(update={"app_env": "production"}), use_database=False)
+    )
 
     draft = client.post(
         DRAFTS,

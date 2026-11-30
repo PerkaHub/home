@@ -23,7 +23,7 @@ def settings() -> Settings:
 
 @pytest.fixture
 def app(settings: Settings) -> FastAPI:
-    return create_app(settings)
+    return create_app(settings, use_database=False)
 
 
 @pytest.fixture
