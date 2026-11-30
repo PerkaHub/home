@@ -69,19 +69,16 @@ const compiled = standaloneCode(ajv, exported)
     'require("ajv-formats/dist/formats").fastFormats',
     "formats.fastFormats",
   )
-  .replaceAll(
-    'require("ajv/dist/runtime/ucs2length").default',
-    "ucs2Length.default",
-  );
+  .replaceAll('require("ajv/dist/runtime/ucs2length").default', "ucs2Length");
 if (compiled.includes("require("))
   throw Error("Обнаружена зависимость CommonJS в схеме клиента");
 const source =
   "// Сгенерировано из docs/api/openapi.yaml. Изменения вносятся в OpenAPI.\n" +
   (compiled.includes("formats.")
-    ? 'import formats from "ajv-formats/dist/formats.js";\n'
+    ? 'import * as formats from "ajv-formats/dist/formats.js";\n'
     : "") +
-  (compiled.includes("ucs2Length.")
-    ? 'import ucs2Length from "ajv/dist/runtime/ucs2length.js";\n'
+  (compiled.includes("ucs2Length")
+    ? 'import importedLength from "ajv/dist/runtime/ucs2length.js";\nconst ucs2Length = typeof importedLength === "function" ? importedLength : importedLength.default;\n'
     : "") +
   compiled +
   "\n";
