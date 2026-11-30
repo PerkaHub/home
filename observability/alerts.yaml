@@ -1,0 +1,23 @@
+groups:
+  - name: domprozrachno
+    rules:
+      - alert: ReadErrorBudgetBurn
+        expr: sum(rate(dom_http_requests_total{group="5xx",method="GET",route=~"/v1/.*"}[5m])) / clamp_min(sum(rate(dom_http_requests_total{group=~"2xx|5xx",method="GET",route=~"/v1/.*"}[5m])), 0.001) > 0.02
+        for: 2m
+        annotations: {summary: "Ускоренный расход бюджета ошибок чтения"}
+      - alert: SlowRead
+        expr: histogram_quantile(0.95, sum by (le) (rate(dom_http_duration_seconds_bucket{route=~"/v1/.*",group="2xx"}[5m]))) > 0.5
+        for: 2m
+        annotations: {summary: "p95 чтения выше 500 мс"}
+      - alert: ApiUnavailable
+        expr: up{job="domprozrachno"} == 0
+        for: 30s
+        annotations: {summary: "Prometheus не получает метрики API"}
+      - alert: QueuedPublication
+        expr: dom_outbox_pending > 10
+        for: 2m
+        annotations: {summary: "Очередь публикаций растёт"}
+      - alert: DBPoolHighUse
+        expr: dom_db_pool_in_use >= 9
+        for: 2m
+        annotations: {summary: "Запросы ожидают свободное соединение"}

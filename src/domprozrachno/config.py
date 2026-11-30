@@ -14,12 +14,14 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    database_url: PostgresDsn
+    database_url: PostgresDsn = Field(repr=False)
     jwt_secret: SecretStr | None = Field(default=None, min_length=32)
     provider_secret: SecretStr | None = Field(default=None, min_length=32)
     scheduler_secret: SecretStr | None = Field(default=None, min_length=32)
     broker_url: str | None = None
     cache_url: str | None = None
+    otlp_endpoint: str | None = None
+    trace_sample_rate: float = Field(1.0, ge=0, le=1)
     report_cache_ttl: int = Field(30, ge=1, le=300)
     event_retry_limit: int = Field(5, ge=1, le=8)
     sandbox_checkout_url: HttpUrl | None = None

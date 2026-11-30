@@ -9,6 +9,8 @@ from psycopg.errors import DeadlockDetected, QueryCanceled, SerializationFailure
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool, PoolTimeout
 
+from .telemetry import child_span
+
 
 class StorageUnavailable(Exception):
     pass
@@ -46,8 +48,9 @@ class Transaction:
     @contextmanager
     def open(self) -> Iterator[Queries]:
         try:
-            with self.pool.connection() as connection:
-                yield Queries(connection)
+            with child_span("postgres.transaction", **{"db.system.name": "postgresql"}):
+                with self.pool.connection() as connection:
+                    yield Queries(connection)
         except UniqueViolation as error:
             raise WriteConflict(error.diag.constraint_name) from error
         except (

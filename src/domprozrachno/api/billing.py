@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Query, Response
 
+from ..audit import record
 from ..events import queue_charge
 from ..modules.access.storage import AccessRepository
 from ..modules.billing.application.charges import ChargeService, DraftLine
@@ -70,6 +71,7 @@ def publish_charge(
         charge = service.publish(charge_id)
         for event in events:
             queue_charge(db, event)
+            record(db, "charge.published", event.charge_id, actor.user_id)
     for event in events:
         log_publication(event)
     response.headers["Location"] = f"/v1/charges/{charge_id}"

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request, Response
 from psycopg.types.json import Jsonb
 from pydantic import Field, StringConstraints
 
+from ..audit import record
 from ..database import Row
 from ..events import queue_event
 from ..modules.access.storage import AccessRepository
@@ -65,6 +66,7 @@ def publish_report(
         if not result:
             raise conflict("already_published", "Отчёт уже опубликован.")
         queue_event(db, "report.published", report_id, report["house_id"], report["period"])
+        record(db, "report.published", report_id, actor.user_id)
     response.headers["Location"] = f"/v1/expense-reports/{report_id}"
     return result
 

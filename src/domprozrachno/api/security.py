@@ -12,10 +12,12 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from redis.exceptions import RedisError
 
-from ..database import Queries, Transaction
+from ..database import Queries, StorageUnavailable, Transaction
 from ..modules.access.authorization import Actor, Role
 from ..modules.access.storage import ISSUE_REFRESH
+from ..report_cache import ReportCache
 from .failures import APIError, forbidden, unauthorized
 
 ACCESS_TTL = 15 * 60
@@ -62,6 +64,40 @@ class LoginLimit:
                     retry_after=max(1, int(expires - now) + 1),
                 )
             self.entries[source] = expires, count + 1
+
+
+LOGIN_BUCKET = """
+local t = tonumber(redis.call('TIME')[1])
+local pair = redis.call('HMGET', KEYS[1], 'tokens', 'at')
+local tokens = math.min(10, (tonumber(pair[1]) or 10) + (t - (tonumber(pair[2]) or t)) / 6)
+local retry = 0
+if tokens < 1 then
+    retry = math.ceil((1 - tokens) * 6)
+else
+    tokens = tokens - 1
+end
+redis.call('HSET', KEYS[1], 'tokens', tokens, 'at', t)
+redis.call('EXPIRE', KEYS[1], 120)
+return retry
+"""
+
+
+class SharedLoginLimit(LoginLimit):
+    def __init__(self, cache: ReportCache) -> None:
+        self.redis = cache.client
+
+    def check(self, source: str) -> None:
+        try:
+            retry = self.redis.eval(LOGIN_BUCKET, 1, "login:" + fingerprint(source))
+        except RedisError as error:
+            raise StorageUnavailable("Вход временно недоступен.") from error
+        if isinstance(retry, int) and retry > 0:
+            raise APIError(
+                HTTPStatus.TOO_MANY_REQUESTS,
+                "rate_limit",
+                "Повторите вход позднее.",
+                retry_after=retry,
+            )
 
 
 class Tokens:

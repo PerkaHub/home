@@ -42,4 +42,6 @@ async def api_problem(request: Request, error: Exception) -> JSONResponse:
         headers["WWW-Authenticate"] = "Bearer"
     if error.retry_after:
         headers["Retry-After"] = str(error.retry_after)
+        headers["RateLimit-Limit"] = "10"
+        headers["RateLimit-Remaining"] = "0"
     return problem(request, error.status, error.code, error.detail, headers=headers)
