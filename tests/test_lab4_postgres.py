@@ -156,7 +156,7 @@ def test_role_boundaries_publication_and_payment(database: str) -> None:
         assert all(row.status_code == 201 for row in drafts), [row.text for row in drafts]
 
         def publish(draft_path: str) -> int:
-            return client.post(draft_path + "/publications", headers=accountant).status_code
+            return int(client.post(draft_path + "/publications", headers=accountant).status_code)
 
         with ThreadPoolExecutor(max_workers=2) as executor:
             publications = list(executor.map(publish, [row.headers["Location"] for row in drafts]))
@@ -212,9 +212,13 @@ def test_role_boundaries_publication_and_payment(database: str) -> None:
         assert client.post("/v1/provider-events", content=event).status_code == 401
 
         def notify(_: int) -> int:
-            return client.post(
-                "/v1/provider-events", content=event, headers={"X-Provider-Signature": signature}
-            ).status_code
+            return int(
+                client.post(
+                    "/v1/provider-events",
+                    content=event,
+                    headers={"X-Provider-Signature": signature},
+                ).status_code
+            )
 
         with ThreadPoolExecutor(max_workers=8) as executor:
             assert set(executor.map(notify, range(100))) == {204}

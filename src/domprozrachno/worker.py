@@ -73,6 +73,8 @@ def consume(tx: Transaction, cache: ReportCache, channel: Any, queue: str, limit
     if method is None:
         return
     attempt = (properties.headers or {}).get("attempt", 1)
+    if type(attempt) is not int or attempt < 1:
+        attempt = 1
     try:
         event = Event.decode(body)
         with structlog.contextvars.bound_contextvars(request_id=event.request_id):
@@ -94,6 +96,7 @@ def consume(tx: Transaction, cache: ReportCache, channel: Any, queue: str, limit
                     "attempt": attempt + int(retry),
                     "failed_at": datetime.now(UTC).isoformat(),
                     "reason": type(error).__name__,
+                    "failure_kind": "temporary" if temporary else "permanent",
                 },
             ),
             mandatory=True,
