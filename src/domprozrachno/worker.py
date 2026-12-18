@@ -83,7 +83,12 @@ def consume(
     try:
         event = Event.decode(body)
         carrier = {"traceparent": event.traceparent} if event.traceparent else {}
-        with tracer.start_as_current_span("rabbitmq.consume", context=extract(carrier)) as span:
+        with tracer.start_as_current_span(
+            "rabbitmq.consume",
+            context=extract(carrier),
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as span:
             span.set_attribute("messaging.system", "rabbitmq")
             span.set_attribute("messaging.destination.name", queue)
             trace_id = f"{span.get_span_context().trace_id:032x}"

@@ -36,7 +36,7 @@
     },
     {
       "id": 2,
-      "title": "Задержка p95 по исходу",
+      "title": "Чтение API — p95 по исходу",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -44,7 +44,7 @@
       },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95,sum by (le,group) (rate(dom_http_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95,sum by (le,group) (rate(dom_http_duration_seconds_bucket{method=\"GET\",route=~\"/v1/.*\"}[5m])))",
           "refId": "A"
         }
       ],
@@ -70,8 +70,9 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(dom_http_requests_total{group=\"5xx\"}[2m]))",
-          "refId": "A"
+          "expr": "sum(rate(dom_http_requests_total{group=\"5xx\"}[2m])) or vector(0)",
+          "refId": "A",
+          "legendFormat": "Ошибки 5xx"
         }
       ],
       "fieldConfig": {
@@ -96,8 +97,19 @@
       },
       "targets": [
         {
-          "expr": "dom_db_pool_in_use or dom_outbox_pending",
-          "refId": "A"
+          "expr": "dom_db_pool_in_use",
+          "refId": "A",
+          "legendFormat": "Занятые соединения"
+        },
+        {
+          "expr": "dom_outbox_pending",
+          "refId": "B",
+          "legendFormat": "Ожидающие события"
+        },
+        {
+          "expr": "dom_queue_depth",
+          "refId": "C",
+          "legendFormat": "{{queue}}"
         }
       ],
       "fieldConfig": {
