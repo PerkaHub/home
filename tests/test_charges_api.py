@@ -24,7 +24,7 @@ def create_draft(client: TestClient, *, period: str = PERIOD, amount_minor: int 
         },
     )
     assert response.status_code == 201, response.text
-    return response.headers["Location"]
+    return str(response.headers["Location"])
 
 
 def test_published_charge_can_be_read_with_original_lines_and_total(client: TestClient) -> None:
@@ -161,7 +161,7 @@ def test_concurrent_publications_have_one_winner(client: TestClient) -> None:
     drafts = [create_draft(client), create_draft(client)]
 
     def publish(location: str) -> int:
-        return client.post(f"{location}/publications").status_code
+        return int(client.post(f"{location}/publications").status_code)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         status_codes = list(pool.map(publish, drafts))

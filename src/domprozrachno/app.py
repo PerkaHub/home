@@ -24,12 +24,16 @@ from .config import Settings, get_settings
 from .database import StorageUnavailable, Transaction, WriteConflict, make_pool
 from .logging import configure_logging
 from .modules.billing.domain.errors import ChargeError
+from .report_cache import ReportCache
 
 
 def create_app(settings: Settings | None = None, *, use_database: bool = True) -> FastAPI:
     settings = settings if settings is not None else get_settings()
     configure_logging(settings.log_level)
     pool = make_pool(str(settings.database_url)) if use_database else None
+    cache = (
+        ReportCache(settings.cache_url, settings.report_cache_ttl) if settings.cache_url else None
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -40,6 +44,8 @@ def create_app(settings: Settings | None = None, *, use_database: bool = True) -
         finally:
             if pool is not None:
                 await run_in_threadpool(pool.close)
+            if cache is not None:
+                await run_in_threadpool(cache.client.close)
 
     development = settings.app_env == "development"
     app = FastAPI(
@@ -52,6 +58,7 @@ def create_app(settings: Settings | None = None, *, use_database: bool = True) -
         swagger_ui_parameters={"persistAuthorization": False},
     )
     app.state.settings = settings
+    app.state.report_cache = cache
     if settings.cors_origins:
         if "*" in settings.cors_origins:
             raise ValueError("Перечислите разрешённые источники CORS.")
