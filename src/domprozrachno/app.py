@@ -11,26 +11,28 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
-from .api import access, billing, expenses, payments
+from .api import access, billing, expenses, payments, readiness
 from .api.charges import charge_problem
 from .api.charges import router as charges_router
 from .api.dependencies import build_charge_service
 from .api.failures import APIError, api_problem
 from .api.middleware import log_request
 from .api.problems import problem
-from .api.security import LoginLimit, Tokens
+from .api.security import LoginLimit, SharedLoginLimit, Tokens
 from .api.system import router as system_router
 from .config import Settings, get_settings
 from .database import StorageUnavailable, Transaction, WriteConflict, make_pool
 from .logging import configure_logging
 from .modules.billing.domain.errors import ChargeError
 from .report_cache import ReportCache
+from .telemetry import Telemetry
 
 
 def create_app(settings: Settings | None = None, *, use_database: bool = True) -> FastAPI:
     settings = settings if settings is not None else get_settings()
     configure_logging(settings.log_level)
     pool = make_pool(str(settings.database_url)) if use_database else None
+    telemetry = Telemetry(settings)
     cache = (
         ReportCache(settings.cache_url, settings.report_cache_ttl) if settings.cache_url else None
     )
@@ -46,6 +48,7 @@ def create_app(settings: Settings | None = None, *, use_database: bool = True) -
                 await run_in_threadpool(pool.close)
             if cache is not None:
                 await run_in_threadpool(cache.client.close)
+            await run_in_threadpool(telemetry.provider.shutdown)
 
     development = settings.app_env == "development"
     app = FastAPI(
@@ -58,6 +61,8 @@ def create_app(settings: Settings | None = None, *, use_database: bool = True) -
         swagger_ui_parameters={"persistAuthorization": False},
     )
     app.state.settings = settings
+    app.state.draining = False
+    app.state.telemetry = telemetry
     app.state.report_cache = cache
     if settings.cors_origins:
         if "*" in settings.cors_origins:
@@ -71,12 +76,13 @@ def create_app(settings: Settings | None = None, *, use_database: bool = True) -
         )
     app.middleware("http")(log_request)
     app.include_router(system_router)
+    app.include_router(readiness.router)
     if pool is not None:
         app.state.transaction = Transaction(pool)
         app.state.tokens = Tokens(settings.required_secret("jwt_secret"))
         settings.required_secret("provider_secret")
         settings.required_secret("scheduler_secret")
-        app.state.login_limit = LoginLimit()
+        app.state.login_limit = SharedLoginLimit(cache) if cache is not None else LoginLimit()
         for router in (access.router, billing.router, expenses.router, payments.router):
             app.include_router(router)
 

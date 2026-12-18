@@ -12,10 +12,12 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from redis.exceptions import RedisError
 
-from ..database import Queries, Transaction
+from ..database import Queries, StorageUnavailable, Transaction
 from ..modules.access.authorization import Actor, Role
 from ..modules.access.storage import ISSUE_REFRESH
+from ..report_cache import ReportCache
 from .failures import APIError, forbidden, unauthorized
 
 ACCESS_TTL = 15 * 60
@@ -62,6 +64,48 @@ class LoginLimit:
                     retry_after=max(1, int(expires - now) + 1),
                 )
             self.entries[source] = expires, count + 1
+
+
+LOGIN_BUCKET = """
+local t = tonumber(redis.call('TIME')[1])
+local pair = redis.call('HMGET', KEYS[1], 'tokens', 'at')
+local capacity = tonumber(ARGV[1])
+local interval = 60 / capacity
+local elapsed = math.max(0, t - (tonumber(pair[2]) or t))
+local tokens = math.min(capacity, (tonumber(pair[1]) or capacity) + elapsed / interval)
+local retry = 0
+if tokens < 1 then
+    retry = math.ceil((1 - tokens) * interval)
+else
+    tokens = tokens - 1
+end
+redis.call('HSET', KEYS[1], 'tokens', tokens, 'at', t)
+redis.call('EXPIRE', KEYS[1], 120)
+return retry
+"""
+
+
+class SharedLoginLimit(LoginLimit):
+    def __init__(self, cache: ReportCache, scope: str = "login", limit: int = 10) -> None:
+        self.redis = cache.client
+        self.scope = scope
+        self.limit = limit
+
+    def check(self, source: str) -> None:
+        try:
+            retry = self.redis.eval(
+                LOGIN_BUCKET, 1, self.scope + ":" + fingerprint(source), self.limit
+            )
+        except RedisError as error:
+            raise StorageUnavailable("Проверка частоты запросов временно недоступна.") from error
+        if isinstance(retry, int) and retry > 0:
+            raise APIError(
+                HTTPStatus.TOO_MANY_REQUESTS,
+                "rate_limit",
+                "Повторите запрос позднее.",
+                retry_after=retry,
+                limit=self.limit,
+            )
 
 
 class Tokens:
@@ -149,7 +193,15 @@ def current_actor(
 ) -> Actor:
     if not credentials:
         raise unauthorized()
-    return token_service(request).actor(credentials.credentials)
+    actor = token_service(request).actor(credentials.credentials)
+    cache = request.app.state.report_cache
+    if (
+        cache is not None
+        and request.method == "POST"
+        and request.url.path.endswith("/publications")
+    ):
+        SharedLoginLimit(cache, "publish", 30).check(str(actor.user_id))
+    return actor
 
 
 def transaction(request: Request) -> Transaction:

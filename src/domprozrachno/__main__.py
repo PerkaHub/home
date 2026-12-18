@@ -1,12 +1,26 @@
+import asyncio
 import sys
+from socket import socket
 
 import structlog
 import uvicorn
+from fastapi import FastAPI
 from pydantic import ValidationError
 
 from .app import create_app
 from .config import Settings, get_settings
 from .logging import configure_logging
+
+
+class DrainableServer(uvicorn.Server):
+    def __init__(self, app: FastAPI, config: uvicorn.Config):
+        super().__init__(config)
+        self.app = app
+
+    async def shutdown(self, servers: list[socket] | None = None) -> None:
+        self.app.state.draining = True
+        await asyncio.sleep(0.5)
+        await super().shutdown(servers)
 
 
 def main() -> int:
@@ -35,7 +49,18 @@ def main() -> int:
     structlog.get_logger("domprozrachno").info(
         "service_starting", port=settings.port, version=settings.app_version
     )
-    uvicorn.run(app, host=str(settings.host), port=settings.port, access_log=False, log_config=None)
+    server = DrainableServer(
+        app,
+        uvicorn.Config(
+            app,
+            host=str(settings.host),
+            port=settings.port,
+            access_log=False,
+            log_config=None,
+            timeout_graceful_shutdown=8,
+        ),
+    )
+    server.run()
     return 0
 
 

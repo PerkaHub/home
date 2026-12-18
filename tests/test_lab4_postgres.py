@@ -114,6 +114,30 @@ def test_migrations_three_cycles_and_data_transfer(database: str) -> None:
         assert db.execute("SELECT basis FROM charge_lines").fetchone() == ("Счётчик",)
 
 
+def test_audit_failure_rolls_back_publication(database: str) -> None:
+    command.upgrade(Config("alembic.ini"), "head")
+    seed(database)
+    with TestClient(create_app(app_settings(database))) as client:
+        accountant, _ = login(client, "accountant")
+        draft = client.post(
+            f"/v1/accounts/{ACCOUNT}/charges", headers=accountant, json=DEFAULT_DRAFT
+        )
+        path = draft.headers["Location"] + "/publications"
+        with psycopg.connect(database) as db:
+            db.execute("ALTER TABLE audit_log ADD CONSTRAINT reject_entry CHECK (false)")
+        assert client.post(path, headers=accountant).status_code == 500
+        with psycopg.connect(database) as db:
+            assert db.execute("SELECT published_at FROM charges").fetchone() == (None,)
+            assert db.execute("SELECT count(*) FROM event_outbox").fetchone() == (0,)
+            db.execute("ALTER TABLE audit_log DROP CONSTRAINT reject_entry")
+        headers = {**accountant, "X-Request-Id": "audit-confirm"}
+        assert client.post(path, headers=headers).status_code == 201
+        with psycopg.connect(database) as db:
+            assert db.execute(
+                "SELECT action, subject_id::text, actor_id IS NOT NULL, request_id FROM audit_log"
+            ).fetchall() == [("charge.published", draft.json()["id"], True, "audit-confirm")]
+
+
 def test_role_boundaries_publication_and_payment(database: str) -> None:
     command.upgrade(Config("alembic.ini"), "head")
     seed(database)

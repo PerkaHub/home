@@ -11,6 +11,7 @@ import structlog
 from fastapi import APIRouter, Header, Query, Request, Response
 from pydantic import Field, ValidationError
 
+from ..audit import record
 from ..config import Settings
 from ..database import Row
 from ..modules.access.storage import AccessRepository
@@ -213,6 +214,7 @@ def apply_provider_event(tx: TransactionScope, event: ProviderEvent) -> None:
             log.warning("provider_amount_mismatch")
             raise invalid("provider_amount_mismatch", "Сумма события не совпадает с предложением.")
         db.execute(sql.FINISH_ATTEMPT, event.status, event.attempt_id)
+        record(db, "payment." + event.status, event.attempt_id)
         log.info("provider_event_accepted", state=event.status)
 
 

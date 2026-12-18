@@ -4,12 +4,14 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Query, Response
 
+from ..audit import record
 from ..events import queue_charge
 from ..modules.access.storage import AccessRepository
 from ..modules.billing.application.charges import ChargeService, DraftLine
 from ..modules.billing.domain.models import ChargePublished
 from ..modules.billing.infrastructure.adapters import log_publication
 from ..modules.billing.infrastructure.postgres import PostgresChargeRepository
+from ..telemetry import child_span
 from .charge_schemas import ChargeDraftInput, ChargeResponse
 from .charges import charge_response
 from .dependencies import utc_now
@@ -67,9 +69,11 @@ def publish_charge(
             AccessRepository(db, actor).allows_account,
             events.append,
         )
-        charge = service.publish(charge_id)
+        with child_span("billing.publish"):
+            charge = service.publish(charge_id)
         for event in events:
             queue_charge(db, event)
+            record(db, "charge.published", event.charge_id, actor.user_id)
     for event in events:
         log_publication(event)
     response.headers["Location"] = f"/v1/charges/{charge_id}"

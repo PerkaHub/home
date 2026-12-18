@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass
 from uuid import UUID, uuid4
 
 import structlog
+from opentelemetry.propagate import inject
 from psycopg.types.json import Jsonb
 
 from .database import Queries, Row
@@ -35,6 +36,7 @@ class Event:
     request_id: str | None
     house_id: UUID | None = None
     period: str | None = None
+    traceparent: str | None = None
 
     def encode(self) -> bytes:
         return json.dumps(asdict(self), default=str).encode()
@@ -49,6 +51,7 @@ class Event:
             value["request_id"],
             UUID(str(value["house_id"])) if value.get("house_id") else None,
             value.get("period"),
+            value.get("traceparent"),
         )
 
 
@@ -61,6 +64,7 @@ def from_outbox(row: Row) -> Event:
         row["request_id"],
         UUID(payload["house_id"]) if payload.get("house_id") else None,
         payload.get("period"),
+        payload.get("traceparent"),
     )
 
 
@@ -72,7 +76,10 @@ def queue_event(
     period: str | None = None,
 ) -> None:
     request_id = structlog.contextvars.get_contextvars().get("request_id")
+    carrier: dict[str, str] = {}
+    inject(carrier)
     payload = {
+        "traceparent": carrier.get("traceparent"),
         "subject_id": str(subject_id),
         "house_id": str(house_id) if house_id is not None else None,
         "period": period,

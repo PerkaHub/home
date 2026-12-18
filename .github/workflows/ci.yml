@@ -108,6 +108,8 @@ jobs:
           docker compose build api
           docker compose -f compose.yaml -f compose.test.yaml up -d --no-build --wait db broker cache api
           LAB6_INTEGRATION=1 uv run --locked pytest -q tests/test_lab6_delivery.py
+          docker compose exec -T db psql -U dom_app -d domprozrachno -Atc "SELECT NOT has_schema_privilege('public','CREATE') AND NOT has_table_privilege('audit_log','DELETE') AND NOT has_table_privilege('audit_log','UPDATE') AND has_table_privilege('audit_log','INSERT')" | grep -qx t
+          docker run --rm --entrypoint promtool -v "$PWD/observability:/rules:ro" prom/prometheus:v3.5.0 check rules /rules/alerts.yaml
           docker compose up -d --no-build --wait
           test "$(docker image inspect "$LAB_IMAGE" --format '{{.Size}}')" -le 267701312
           docker compose exec -T api sh -ec '! command -v uv && alembic heads'
