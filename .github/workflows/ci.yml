@@ -130,7 +130,15 @@ jobs:
       - name: Проверить уязвимости перед публикацией
         run: |
           docker save "$LAB_IMAGE" -o "$RUNNER_TEMP/image.tar"
-          docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" aquasec/trivy:0.67.2 image --input /image.tar --severity HIGH,CRITICAL --exit-code 1
+          scan() {
+            docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" \
+              -v "$PWD/.trivyignore:/policy/.trivyignore:ro" \
+              -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+              aquasec/trivy:0.67.2 image --input /image.tar --severity HIGH,CRITICAL --exit-code 1 "$@"
+          }
+          # Если исправление уже доступно, временное исключение не действует.
+          scan --scanners vuln --ignore-unfixed --ignorefile /dev/null
+          scan --ignorefile /policy/.trivyignore
       - name: Отправить проверенный образ в GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
