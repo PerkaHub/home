@@ -27,12 +27,21 @@ class Telemetry:
         self.duration = Histogram(
             "dom_http_duration_seconds",
             "Длительность HTTP",
-            ("route", "group"),
+            ("route", "method", "group"),
             buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5),
             registry=self.registry,
         )
         self.pool = Gauge("dom_db_pool_in_use", "Используемые соединения", registry=self.registry)
         self.queue = Gauge("dom_outbox_pending", "Ожидающие события", registry=self.registry)
+        self.depth = Gauge(
+            "dom_queue_depth", "Сообщения в очереди", ("queue",), registry=self.registry
+        )
+        self.failures = Counter(
+            "dom_billing_failures_total",
+            "Причина отказа",
+            ("action", "reason"),
+            registry=self.registry,
+        )
         self.ready = Gauge("dom_ready", "Готовность приложения", registry=self.registry)
         self.billing = Counter(
             "dom_billing_operations_total",
@@ -62,10 +71,20 @@ class Telemetry:
     def observe(self, route: str, method: str, status: int, seconds: float) -> None:
         group = f"{status // 100}xx"
         self.requests.labels(route, method, group).inc()
-        self.duration.labels(route, group).observe(seconds)
+        self.duration.labels(route, method, group).observe(seconds)
         if route in ("/v1/payment-attempts", "/v1/charges/{charge_id}/publications"):
             action = "attempt" if route == "/v1/payment-attempts" else "publication"
             self.billing.labels(action, group).inc()
+            if status >= 400:
+                reason = {
+                    403: "forbidden",
+                    404: "missing",
+                    409: "conflict",
+                    422: "invalid",
+                    429: "limited",
+                    503: "unavailable",
+                }.get(status, group)
+                self.failures.labels(action, reason).inc()
 
 
 @contextmanager
@@ -74,5 +93,7 @@ def child_span(name: str, **attributes: str) -> Iterator[None]:
     if tracer is None:
         yield
     else:
-        with tracer.start_as_current_span(name, attributes=attributes):
+        with tracer.start_as_current_span(
+            name, attributes=attributes, record_exception=False, set_status_on_exception=False
+        ):
             yield

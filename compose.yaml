@@ -1,9 +1,10 @@
 services:
   api:
+    image: ${LAB_IMAGE:-domprozrachno:development}
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-0.13.0}
+        APP_VERSION: ${APP_VERSION:-0.14.0}
     environment:
       APP_ENV: ${APP_ENV:-development}
       BROKER_URL: amqp://lab:local-broker-only@broker:5672/
@@ -13,19 +14,43 @@ services:
       OTLP_ENDPOINT: ${OTLP_ENDPOINT:-}
       TRACE_SAMPLE_RATE: ${TRACE_SAMPLE_RATE:-1.0}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql://domprozrachno:local-only@db:5432/domprozrachno}
+      DATABASE_URL: &application-url postgresql://dom_app:local-app-only@db:5432/domprozrachno
       JWT_SECRET: ${JWT_SECRET:?Задайте JWT_SECRET}
       PROVIDER_SECRET: ${PROVIDER_SECRET:?Задайте PROVIDER_SECRET}
       SCHEDULER_SECRET: ${SCHEDULER_SECRET:?Задайте SCHEDULER_SECRET}
-    command: ["sh", "-ec", "alembic upgrade head && exec python -m domprozrachno"]
     ports:
       - "127.0.0.1:${PORT:-8080}:8080"
     stop_grace_period: 20s
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       broker:
         condition: service_started
       cache:
         condition: service_started
+      db:
+        condition: service_healthy
+  migrate:
+    image: ${LAB_IMAGE:-domprozrachno:development}
+    environment:
+      DATABASE_URL: postgresql://domprozrachno:local-only@db:5432/domprozrachno
+    volumes:
+      - ./scripts/grant_application_role.sql:/app/grant.sql:ro
+    command:
+      - sh
+      - -ec
+      - |
+        alembic upgrade head
+        python - <<'PY'
+        import os, psycopg
+        with psycopg.connect(os.environ["DATABASE_URL"]) as db:
+            if not db.execute("SELECT 1 FROM pg_roles WHERE rolname='dom_app'").fetchone():
+                db.execute("CREATE ROLE dom_app LOGIN PASSWORD 'local-app-only'")
+            db.execute(open("grant.sql", encoding="utf-8").read())
+        PY
+    healthcheck:
+      disable: true
+    depends_on:
       db:
         condition: service_healthy
   db:
@@ -44,10 +69,10 @@ services:
       timeout: 3s
       retries: 20
   worker:
-    build: .
+    image: ${LAB_IMAGE:-domprozrachno:development}
     command: ["python", "-m", "domprozrachno.worker"]
     environment:
-      DATABASE_URL: postgresql://domprozrachno:local-only@db:5432/domprozrachno
+      DATABASE_URL: *application-url
       BROKER_URL: amqp://lab:local-broker-only@broker:5672/
       CACHE_URL: redis://cache:6379/0
       OTLP_ENDPOINT: ${OTLP_ENDPOINT:-}
@@ -59,6 +84,8 @@ services:
     stop_grace_period: 20s
   broker:
     image: rabbitmq:3-management
+    ports:
+      - "127.0.0.1:15672:15672"
     environment:
       RABBITMQ_DEFAULT_USER: lab
       RABBITMQ_DEFAULT_PASS: local-broker-only

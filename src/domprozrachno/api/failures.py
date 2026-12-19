@@ -7,12 +7,15 @@ from .problems import problem
 
 
 class APIError(Exception):
-    def __init__(self, status: HTTPStatus, code: str, detail: str, *, retry_after: int = 0):
+    def __init__(
+        self, status: HTTPStatus, code: str, detail: str, *, retry_after: int = 0, limit: int = 10
+    ):
         super().__init__(detail)
         self.status = status
         self.code = code
         self.detail = detail
         self.retry_after = retry_after
+        self.limit = limit
 
 
 def missing() -> APIError:
@@ -42,6 +45,6 @@ async def api_problem(request: Request, error: Exception) -> JSONResponse:
         headers["WWW-Authenticate"] = "Bearer"
     if error.retry_after:
         headers["Retry-After"] = str(error.retry_after)
-        headers["RateLimit-Limit"] = "10"
+        headers["RateLimit-Limit"] = str(error.limit)
         headers["RateLimit-Remaining"] = "0"
     return problem(request, error.status, error.code, error.detail, headers=headers)

@@ -87,15 +87,33 @@ jobs:
 
   image:
     runs-on: ubuntu-latest
-    needs: backend
+    needs: [backend, documents, diagrams, postgres-contract, boundaries, language]
+    permissions:
+      contents: read
+      packages: write
     env:
+      LAB_IMAGE: domprozrachno:sha-${{ github.sha }}
+      APP_VERSION: sha-${{ github.sha }}
+      LAB_DB_PORT: '35432'
       JWT_SECRET: ci-jwt-key-training-environment-only
       PROVIDER_SECRET: ci-provider-key-training-environment-only
       SCHEDULER_SECRET: ci-scheduler-key-training-environment-only
     steps:
       - uses: actions/checkout@v4
-      - name: Собрать и запустить API и PostgreSQL
-        run: docker compose up -d --build --wait
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.13.1'
+      - name: Проверить доставку на отдельном стенде
+        run: |
+          docker compose build api
+          docker compose -f compose.yaml -f compose.test.yaml up -d --no-build --wait db broker cache api
+          LAB6_INTEGRATION=1 uv run --locked pytest -q tests/test_lab6_delivery.py
+          docker compose exec -T db psql -U dom_app -d domprozrachno -Atc "SELECT NOT has_schema_privilege('public','CREATE') AND NOT has_table_privilege('audit_log','DELETE') AND NOT has_table_privilege('audit_log','UPDATE') AND has_table_privilege('audit_log','INSERT')" | grep -qx t
+          docker run --rm --entrypoint promtool -v "$PWD/observability:/rules:ro" prom/prometheus:v3.5.0 check rules /rules/alerts.yaml
+          docker compose up -d --no-build --wait
+          test "$(docker image inspect "$LAB_IMAGE" --format '{{.Size}}')" -le 267701312
+          docker compose exec -T api sh -ec '! command -v uv && alembic heads'
+          curl -fsS localhost:8080/version | jq -e --arg v "$APP_VERSION" '.version == $v'
       - name: Проверить образ
         run: |
           set -euo pipefail
@@ -109,6 +127,27 @@ jobs:
             python -c 'import json, sys; events = [json.loads(line) for line in sys.stdin]; assert any(event["event"] == "request_handled" for event in events)'
           docker compose stop db
           curl -fsS http://127.0.0.1:8080/health
+      - name: Проверить уязвимости перед публикацией
+        run: |
+          docker save "$LAB_IMAGE" -o "$RUNNER_TEMP/image.tar"
+          scan() {
+            docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" \
+              -v "$PWD/.trivyignore:/policy/.trivyignore:ro" \
+              -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+              aquasec/trivy:0.67.2 image --input /image.tar --severity HIGH,CRITICAL --exit-code 1 "$@"
+          }
+          # Если исправление уже доступно, временное исключение не действует.
+          scan --scanners vuln --ignore-unfixed --ignorefile /dev/null
+          scan --ignorefile /policy/.trivyignore
+      - name: Отправить проверенный образ в GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          target="ghcr.io/${GITHUB_REPOSITORY,,}:$APP_VERSION"
+          docker tag "$LAB_IMAGE" "$target"
+          docker push "$target" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Показать журнал при ошибке
         if: failure()
         run: docker compose logs

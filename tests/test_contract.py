@@ -16,7 +16,7 @@ def test_routes_match_contract_with_examples() -> None:
         for router in resource_routers
         for route in router.routes
         if isinstance(route, APIRoute)
-        for method in route.methods
+        for method in route.methods or ()
     }
     expected = {
         (path, method) for path, operations in contract["paths"].items() for method in operations
