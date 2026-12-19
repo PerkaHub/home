@@ -249,6 +249,15 @@ def test_role_boundaries_publication_and_payment(database: str) -> None:
         history = client.get(f"/v1/accounts/{ACCOUNT}/payment-attempts", headers=resident)
         assert history.status_code == 200, history.text
         assert [item["status"] for item in history.json()["items"]] == ["succeeded"]
+        assert "charge_period" not in history.json()["items"][0]
+        assert "recipient" not in history.json()["items"][0]
+        details_path = f"/v1/accounts/{ACCOUNT}/payment-attempts?include_details=true"
+        details = client.get(details_path, headers=resident)
+        assert details.status_code == 200, details.text
+        assert details.json()["items"] == [
+            {**history.json()["items"][0], "charge_period": "2026-11", "recipient": "Учебная УО"}
+        ]
+        assert client.get(details_path, headers=other).status_code == 404
         assert (
             client.get(f"/v1/accounts/{ACCOUNT}/payment-attempts", headers=other).status_code == 404
         )

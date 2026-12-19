@@ -4,7 +4,7 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-0.14.0}
+        APP_VERSION: ${APP_VERSION:-0.15.0}
     environment:
       APP_ENV: ${APP_ENV:-development}
       BROKER_URL: amqp://lab:local-broker-only@broker:5672/

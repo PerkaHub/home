@@ -43,15 +43,19 @@ KEY_ATTEMPT = (
     WHERE a.user_id = %s AND a.idempotency_key = %s
 """
 )
-LIST_ATTEMPTS = (
-    "SELECT "
-    + ATTEMPT_COLUMNS
-    + ATTEMPT_JOIN
-    + """
+ATTEMPT_PAGE = """
     WHERE a.user_id = %s AND a.account_id = %s
         AND (%s::timestamptz IS NULL OR (a.created_at, a.id) < (%s, %s))
     ORDER BY a.created_at DESC, a.id DESC LIMIT %s
 """
+LIST_ATTEMPTS = "SELECT " + ATTEMPT_COLUMNS + ATTEMPT_JOIN + ATTEMPT_PAGE
+LIST_ATTEMPTS_WITH_DETAILS = (
+    "SELECT "
+    + ATTEMPT_COLUMNS
+    + ", q.recipient, to_char(c.period, 'YYYY-MM') AS charge_period"
+    + ATTEMPT_JOIN
+    + " JOIN charges c ON c.id = a.charge_id "
+    + ATTEMPT_PAGE
 )
 OWN_ATTEMPT = FIND_ATTEMPT + " AND a.user_id = %s"
 EVENT_ATTEMPT = FIND_ATTEMPT + " FOR UPDATE OF a"
