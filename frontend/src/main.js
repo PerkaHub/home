@@ -31,7 +31,8 @@ function button(text, handler, className = "") {
 }
 
 const money = (kopecks) => currency.format(kopecks / 100);
-const formatStatus = (value) => statuses[value] || "Неизвестное состояние";
+const formatStatus = (value) =>
+  Object.hasOwn(statuses, value) ? statuses[value] : "Неизвестное состояние";
 
 function showError(container, error, retry = null) {
   container.replaceChildren();
@@ -43,22 +44,33 @@ function showError(container, error, retry = null) {
       element("p", "Номер обращения " + error.requestId, "muted"),
     );
   if (error.retryable && retry) container.append(button("Повторить", retry));
-  if (error.status === 401 && !container.closest("#login")) {
+  if (error.status === 401 && !signOut.hidden) {
     container.append(button("Войти снова", renderLogin));
   }
 }
 
 function showFieldError(form, error, fallback) {
-  const pointer = error.fields?.[0]?.pointer?.split("/").at(-1);
-  const control = pointer ? form.elements.namedItem(pointer) : null;
-  if (control instanceof HTMLInputElement) {
+  let first;
+  for (const issue of Array.isArray(error.fields) ? error.fields : []) {
+    if (typeof issue?.pointer !== "string") continue;
+    const control = form.elements.namedItem(issue.pointer.split("/").at(-1));
+    if (!(control instanceof HTMLInputElement)) continue;
+    first ??= control;
     control.setCustomValidity("Проверьте это поле.");
-    control.reportValidity();
-    control.addEventListener("input", () => control.setCustomValidity(""), {
-      once: true,
-    });
+    control.setAttribute("aria-invalid", "true");
+    control.addEventListener(
+      "input",
+      () => {
+        control.setCustomValidity("");
+        control.removeAttribute("aria-invalid");
+      },
+      {
+        once: true,
+      },
+    );
   }
-  showError(fallback, error);
+  first?.reportValidity();
+  showError(fallback, error, () => form.requestSubmit());
 }
 
 function renderLogin() {
@@ -137,14 +149,15 @@ function renderMembership() {
     if (send.disabled) return;
     send.disabled = true;
     notice.textContent = "Проверяю код…";
+    const epoch = viewEpoch;
     try {
       await api.call("acceptInvitation", "/v1/memberships", {
         method: "POST",
         body: { code: input.value },
       });
-      await openAccount();
+      if (epoch === viewEpoch) await openAccount();
     } catch (error) {
-      showFieldError(form, error, notice);
+      if (epoch === viewEpoch) showFieldError(form, error, notice);
     } finally {
       send.disabled = false;
     }
@@ -186,7 +199,8 @@ const sections = {
   history: [
     "История оплат",
     "listAttempts",
-    () => "/v1/accounts/" + account.id + "/payment-attempts",
+    () =>
+      "/v1/accounts/" + account.id + "/payment-attempts?include_details=true",
     "История оплат пуста.",
     showHistory,
   ],
@@ -205,7 +219,7 @@ async function loadSection(name, cursor = null) {
   try {
     const data = await api.call(
       operation,
-      path() + (cursor ? "?cursor=" + encodeURIComponent(cursor) : ""),
+      path() + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""),
     );
     if (epoch !== viewEpoch) return;
     content.replaceChildren();
@@ -285,6 +299,10 @@ function showReports(container, reports) {
 function showHistory(container, page) {
   rows(container, page.items, (item, attempt) => {
     titleRow(item, formatStatus(attempt.status), attempt.total_minor);
+    if (attempt.charge_period && attempt.recipient)
+      item.append(
+        element("p", attempt.charge_period + " · " + attempt.recipient),
+      );
     item.append(
       element("p", new Date(attempt.created_at).toLocaleString("ru-RU")),
     );
@@ -310,7 +328,7 @@ async function showQuote(id, offer, control) {
       "/v1/charges/" + id + "/payment-quotes",
       { method: "POST" },
     );
-    renderQuote(offer, quote);
+    renderQuote(offer, quote, control);
   } catch (error) {
     showError(offer, error, () => showQuote(id, offer, control));
   } finally {
@@ -318,7 +336,7 @@ async function showQuote(id, offer, control) {
   }
 }
 
-function renderQuote(offer, quote) {
+function renderQuote(offer, quote, calculate) {
   const box = element("div", "", "terms");
   const summary = element(
     "p",
@@ -346,11 +364,13 @@ function renderQuote(offer, quote) {
     result,
   );
   offer.replaceChildren(box);
+  agree.focus();
   let key;
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (send.disabled) return;
     send.disabled = true;
+    calculate.disabled = true;
     key ||= globalThis.crypto.randomUUID();
     result.replaceChildren(element("p", "Отправляю…"));
     try {
@@ -364,6 +384,7 @@ function renderQuote(offer, quote) {
     } catch (error) {
       showFieldError(form, error, result);
       send.disabled = false;
+      if (!error.retryable) calculate.disabled = false;
     }
   });
 }
@@ -371,10 +392,12 @@ function renderQuote(offer, quote) {
 function renderAttempt(target, payment) {
   target.replaceChildren(element("p", formatStatus(payment.status)));
   if (payment.payment_url) {
-    const url = new URL(payment.payment_url);
+    const url = URL.canParse(payment.payment_url)
+      ? new URL(payment.payment_url)
+      : null;
     if (
-      url.protocol === "https:" ||
-      (url.protocol === "http:" &&
+      url?.protocol === "https:" ||
+      (url?.protocol === "http:" &&
         ["127.0.0.1", "localhost"].includes(url.hostname))
     ) {
       const link = element("a", "Открыть тестовую форму");
@@ -384,6 +407,7 @@ function renderAttempt(target, payment) {
     }
   }
   const refresh = async () => {
+    target.replaceChildren(element("p", "Проверяю статус…"));
     try {
       const next = await api.call(
         "getAttempt",
@@ -394,7 +418,9 @@ function renderAttempt(target, payment) {
       showError(target, error, refresh);
     }
   };
-  target.append(button("Проверить статус", refresh));
+  const checkStatus = button("Проверить статус", refresh);
+  target.append(checkStatus);
+  checkStatus.focus();
 }
 
 signOut.addEventListener("click", () => {

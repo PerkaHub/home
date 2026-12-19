@@ -145,3 +145,100 @@ test("после выхода запрос выполняется без мар�
   await client.logout();
   await assert.rejects(call(client), { status: 401 });
 });
+
+test("предел времени действует до конца чтения тела", async () => {
+  for (const inBody of [true, false]) {
+    const timeout = async () => {
+      throw new DOMException("timeout", "TimeoutError");
+    };
+    const client = createApi({
+      fetcher: inBody
+        ? async () => ({
+            ok: true,
+            status: 200,
+            headers: new Headers(),
+            json: timeout,
+          })
+        : timeout,
+    });
+    await assert.rejects(call(client), { kind: "timeout", retryable: true });
+  }
+});
+
+test("неожиданный 204 и неизвестная операция не обходят проверку схемы", async () => {
+  const client = createApi({
+    fetcher: async () => new Response(null, { status: 204 }),
+  });
+  await assert.rejects(call(client), { kind: "contract" });
+  assert.throws(() => validate("typo", {}), { kind: "contract" });
+});
+
+test("повторный 401 не запускает второе обновление", async () => {
+  let renewals = 0;
+  const client = createApi({
+    fetcher: async (url) => {
+      if (url.endsWith("/sessions")) return send(pair, 201);
+      if (url.endsWith("/refreshes")) {
+        renewals++;
+        return send(next, 201);
+      }
+      return send(unauthorized, 401);
+    },
+  });
+  await client.login("resident@example.test", "demo");
+  await assert.rejects(call(client), { status: 401 });
+  assert.equal(renewals, 1);
+});
+
+test("отказ в обновлении завершает сеанс", async () => {
+  let renewals = 0;
+  const client = createApi({
+    fetcher: async (url) => {
+      if (url.endsWith("/sessions")) return send(pair, 201);
+      if (url.endsWith("/refreshes")) renewals++;
+      return send(unauthorized, 401);
+    },
+  });
+  await client.login("resident@example.test", "demo");
+  await assert.rejects(call(client), { status: 401 });
+  await assert.rejects(call(client), { status: 401 });
+  assert.equal(renewals, 1);
+});
+
+test("обновление сохраняет тело и ключ оплаты", async () => {
+  const sent = [];
+  const client = createApi({
+    fetcher: async (url, options) => {
+      if (url.endsWith("/sessions")) return send(pair, 201);
+      if (url.endsWith("/refreshes")) return send(next, 201);
+      sent.push([options.headers["Idempotency-Key"], options.body]);
+      return sent.length === 1
+        ? send(unauthorized, 401)
+        : send(example("createAttempt", "202"), 202);
+    },
+  });
+  await client.login("resident@example.test", "demo");
+  const body = { quote_id: "id", consent: true };
+  await client.call("createAttempt", "/v1/payment-attempts", {
+    method: "POST",
+    key: "once",
+    body,
+  });
+  assert.deepEqual(sent, [
+    ["once", JSON.stringify(body)],
+    ["once", JSON.stringify(body)],
+  ]);
+});
+
+test("переименование статуса в истории нарушает контракт", () => {
+  const history = structuredClone(example("listAttempts"));
+  const [payment] = history.items;
+  payment.state = payment.status;
+  delete payment.status;
+  assert.throws(() => validate("listAttempts", history), { kind: "contract" });
+});
+
+test("все варианты успешной оплаты соответствуют схеме", () => {
+  for (const status of ["200", "201", "202"])
+    validate("createAttempt", example("createAttempt", status));
+});

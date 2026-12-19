@@ -43,6 +43,64 @@ jobs:
       - run: uv run --locked mypy src tests
       - run: timeout 60s uv run --locked pytest
 
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      LAB_IMAGE: domprozrachno:client-test
+      LAB_DB_PORT: '35432'
+      LAB_FRONTEND_URL: http://127.0.0.1:5173
+      JWT_SECRET: ci-jwt-key-training-environment-only
+      PROVIDER_SECRET: ci-provider-key-training-environment-only
+      SCHEDULER_SECRET: ci-scheduler-key-training-environment-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.13.1'
+      - name: Проверить схемы, клиентский код и сборку
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run schemas:check
+          npm run lint
+          npm run format:check
+          if git grep -nE 'v-html|innerHTML|outerHTML|insertAdjacentHTML' -- src index.html; then
+            echo "Выводите данные как текст без вставки HTML"
+            exit 1
+          fi
+          npm test
+          npm run build
+          npx playwright install --with-deps chromium --only-shell
+      - name: Запустить веб-клиент, API и зависимости
+        run: |
+          docker compose --profile client build api frontend
+          docker compose --profile client up -d --wait --no-build frontend
+          curl -fsS --retry 5 --retry-connrefused "$LAB_FRONTEND_URL/" >/dev/null
+      - name: Проверить оплату, доступность и контракт на учебных данных
+        env:
+          DATABASE_URL: postgresql://domprozrachno:local-only@127.0.0.1:35432/domprozrachno
+        run: |
+          export LAB_DEMO_PASSWORD="$(openssl rand -hex 20)"
+          echo "::add-mask::$LAB_DEMO_PASSWORD"
+          uv run --locked python scripts/seed_lab4.py
+          uv run --locked python scripts/prepare_demo.py
+          npm --prefix frontend run test:e2e
+          npm --prefix frontend run test:contract
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+      - name: Остановить учебный стенд
+        if: always()
+        run: docker compose --profile client down -v
+
   postgres-contract:
     runs-on: ubuntu-latest
     services:
@@ -87,7 +145,7 @@ jobs:
 
   image:
     runs-on: ubuntu-latest
-    needs: [backend, documents, diagrams, postgres-contract, boundaries, language]
+    needs: [backend, documents, diagrams, postgres-contract, boundaries, language, frontend]
     permissions:
       contents: read
       packages: write

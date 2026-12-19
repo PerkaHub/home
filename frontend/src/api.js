@@ -10,6 +10,10 @@ const messages = {
   "active-payment": "По начислению уже есть попытка оплаты.",
   "rate-limit": "Слишком много попыток входа. Повторите позднее.",
   "invitation-used": "Приглашение уже принято.",
+  "membership-exists": "Лицевой счёт уже привязан. Обновите данные счёта.",
+  "consent-required": "Подтвердите сумму и получателя.",
+  forbidden: "Для этого действия недостаточно прав.",
+  "invalid-cursor": "Обновите историю оплат и выберите страницу ещё раз.",
 };
 
 export class ClientError extends Error {
@@ -30,8 +34,7 @@ export class ClientError extends Error {
 
 export function validate(operation, data) {
   const check = validators[operation];
-  if (!check) return data;
-  if (!check(data))
+  if (!Object.hasOwn(validators, operation) || !check(data))
     throw new ClientError("Сервис вернул ответ в неожиданном формате.", {
       kind: "contract",
     });
@@ -87,20 +90,39 @@ export function createApi({
         return call(operation, path, options, true);
     }
 
-    if (response.status === 204) return undefined;
-    const requestId = response.headers.get("X-Request-Id") || "";
+    let requestId = response.headers.get("X-Request-Id") || "";
+    if (operation === "logout" && response.status === 204) return undefined;
+    if (response.ok && (operation === "logout" || response.status === 204))
+      throw new ClientError("Сервис вернул ответ в неожиданном формате.", {
+        kind: "contract",
+        requestId,
+      });
     let data;
     try {
       data = await response.json();
-    } catch {
+    } catch (error) {
+      if (error?.name === "TimeoutError" || error?.name === "AbortError")
+        throw new ClientError("Сервис не ответил вовремя.", {
+          kind: "timeout",
+          retryable: true,
+          requestId,
+        });
+      if (error instanceof TypeError)
+        throw new ClientError("Не удалось получить ответ целиком.", {
+          kind: "network",
+          retryable: true,
+          requestId,
+        });
       data = null;
     }
     if (!response.ok) {
+      if (!requestId && typeof data?.request_id === "string")
+        requestId = data.request_id;
       const kind = String(data?.type || "")
         .split(":")
         .at(-1);
       const message =
-        messages[kind] ||
+        (Object.hasOwn(messages, kind) && messages[kind]) ||
         (response.status >= 500
           ? "Сервис временно недоступен."
           : "Запрос отклонён. Проверьте данные.");
@@ -109,7 +131,7 @@ export function createApi({
         requestId,
         kind,
         fields: data?.errors || [],
-        retryable: [429, 502, 503, 504].includes(response.status),
+        retryable: [429, 500, 502, 503, 504].includes(response.status),
       });
     }
     try {
