@@ -10,5 +10,6 @@ ADR-0001–0005 приняты для текущей спецификации 07
 
 - [0006-data-access](0006-data-access.md)
 - [0007-api-contract](0007-api-contract.md)
+- [0008-frontend-stack](0008-frontend-stack.md)
 
 Новая запись создаётся по [шаблону ADR](../templates/adr.md).
