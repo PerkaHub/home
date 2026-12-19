@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>ДомПрозрачно</title>
+  </head>
+  <body>
+    <a class="skip" href="#main">К основному содержанию</a>
+    <header class="top">
+      <span class="brand">ДомПрозрачно</span
+      ><button id="sign-out" hidden type="button">Выйти</button>
+    </header>
+    <main id="main" tabindex="-1"></main>
+    <template id="login-template">
+      <section class="panel login" aria-labelledby="login-title">
+        <h1 id="login-title">Вход в личный кабинет</h1>
+        <form id="login">
+          <label for="email">Электронная почта</label>
+          <input
+            id="email"
+            name="email"
+            autocomplete="username"
+            type="email"
+            required
+          />
+          <label for="password">Пароль</label>
+          <input
+            id="password"
+            name="password"
+            autocomplete="current-password"
+            type="password"
+            required
+          />
+          <button class="primary" type="submit">Войти</button>
+        </form>
+        <div class="notice" aria-live="polite"></div>
+      </section>
+    </template>
+    <template id="account-template">
+      <section class="account">
+        <h1>Личный кабинет</h1>
+        <p id="account-number"></p>
+      </section>
+      <nav aria-label="Разделы кабинета">
+        <button type="button" data-section="charges" aria-pressed="true">
+          Начисления
+        </button>
+        <button type="button" data-section="reports" aria-pressed="false">
+          Расходы дома
+        </button>
+        <button type="button" data-section="history" aria-pressed="false">
+          История оплат
+        </button>
+      </nav>
+      <section
+        class="panel content"
+        id="workspace"
+        aria-live="polite"
+        aria-labelledby="view-title"
+      ></section>
+    </template>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

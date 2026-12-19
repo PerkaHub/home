@@ -1,0 +1,5 @@
+dist
+node_modules
+src/schemas.generated.js
+test-results
+playwright-report

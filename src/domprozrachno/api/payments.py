@@ -155,6 +155,7 @@ def history(
     tx: TransactionScope,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     cursor: Annotated[str | None, Query(max_length=CURSOR_LIMIT)] = None,
+    include_details: bool = False,
 ) -> Row:
     require_role(actor, "resident")
     instant, tail = decode_cursor(cursor)
@@ -162,7 +163,13 @@ def history(
         if not AccessRepository(db, actor).allows_account(account_id):
             raise missing()
         rows = db.all(
-            sql.LIST_ATTEMPTS, actor.user_id, account_id, instant, instant, tail, limit + 1
+            sql.LIST_ATTEMPTS_WITH_DETAILS if include_details else sql.LIST_ATTEMPTS,
+            actor.user_id,
+            account_id,
+            instant,
+            instant,
+            tail,
+            limit + 1,
         )
     return {
         "items": rows[:limit],

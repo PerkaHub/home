@@ -22,7 +22,7 @@ COPY --from=build /app/.venv /app/.venv
 COPY alembic.ini ./
 COPY migrations/ ./migrations/
 COPY docs/api/openapi.yaml ./docs/api/openapi.yaml
-ARG APP_VERSION=0.13.0
+ARG APP_VERSION=0.15.0
 ENV APP_VERSION=${APP_VERSION} APP_ENV=production HOST=0.0.0.0 PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH"
 USER 10001:10001
 EXPOSE 8080

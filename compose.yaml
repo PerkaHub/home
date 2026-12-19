@@ -4,7 +4,7 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-0.14.0}
+        APP_VERSION: ${APP_VERSION:-0.15.0}
     environment:
       APP_ENV: ${APP_ENV:-development}
       BROKER_URL: amqp://lab:local-broker-only@broker:5672/
@@ -111,6 +111,16 @@ services:
       - "127.0.0.1:5500:5000"
     volumes:
       - registrydata:/var/lib/registry
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    profiles: ["client"]
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      api:
+        condition: service_healthy
   prometheus:
     image: prom/prometheus:v3.5.0
     profiles: ["observability"]

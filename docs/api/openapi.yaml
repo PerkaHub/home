@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ДомПрозрачно",
-    "version": "0.10.0",
+    "version": "0.15.0",
     "description": "Контракт учебной платформы для жителей, бухгалтеров и представителей управляющей организации.",
     "license": {
       "name": "Учебное использование"
@@ -2436,6 +2436,7 @@
       "get": {
         "operationId": "listAttempts",
         "summary": "Прочитать историю оплат",
+        "description": "При include_details=true каждая запись содержит период начисления и получателя из подтверждённых условий оплаты.",
         "tags": [
           "Оплата"
         ],
@@ -2555,6 +2556,14 @@
               "default": 20
             },
             "example": 20
+          },
+          {
+            "name": "include_details",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           },
           {
             "name": "cursor",
@@ -3006,6 +3015,16 @@
           },
           "reconciliation_required": {
             "type": "boolean"
+          },
+          "charge_period": {
+            "description": "Период начисления в расширенной истории.",
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          },
+          "recipient": {
+            "description": "Получатель на момент согласования оплаты в расширенной истории.",
+            "type": "string",
+            "minLength": 1
           },
           "payment_url": {
             "type": [
